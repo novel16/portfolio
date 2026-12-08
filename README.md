@@ -20,7 +20,14 @@ Open [http://localhost:3000](http://localhost:3000).
 - `app/opengraph-image.tsx`: the charcoal and teal social sharing card, generated with Next.js.
 - `public/frontend/assets/images/profile.jpg` and `public/frontend/assets/cv/novelchavez-cv.pdf`: portrait and public CV. Keep private reference details out of the public CV.
 
-Use `npm run check` for lint and TypeScript checks. `npm run build` and `npm run start` remain available for a normal Next.js production build.
+Use `npm test` for assistant unit/route checks and `npm run check` for lint and TypeScript checks. `npm run build` and `npm run start` remain available for a normal Next.js production build.
+
+## AI Assistant configuration
+
+The floating **AI Assistant** widget calls `POST /api/assistant/chat` backed by Google's Gemini Interactions API (`/v1beta/interactions`), combining live `app/portfolio-data.ts` entries with full career/project details in `lib/assistant-knowledge.ts`.
+
+- **Local development (`npm run dev`):** Copy `.env.example` to `.env` (git-ignored) and set `GEMINI_API_KEY`. Next.js loads `.env` automatically on server start. When `GEMINI_API_KEY` is omitted, the assistant responds with a polite fallback directing visitors to the portfolio sections, CV download, and email.
+- **Production (Cloudflare Workers Dashboard):** Under **Workers & Pages → `portfolio` → Settings → Variables and Secrets**, add `GEMINI_API_KEY` (and any optional overrides such as `GEMINI_MODEL` or `AI_ASSISTANT_ENABLED=false`) strictly as **`Type: Secret`** — **never** as plain-text `Type: Text` Variables. Because `cloudflare.config.ts` intentionally omits secret/var bindings so `main`-branch CI pushes stay non-blocking, `cf deploy` preserves encrypted Secrets (`keepSecrets: true`) but rejects or wipes plain-text Dashboard Variables on subsequent deploys.
 
 ## Cloudflare deployment
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AiAssistantWidget } from "./components/ai-assistant-widget";
 import { profile } from "./portfolio-data";
 import "./globals.css";
 
@@ -29,9 +30,14 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const assistantEnabled = process.env.AI_ASSISTANT_ENABLED?.trim().toLowerCase() !== "false";
+
   return (
     <html lang="en" className={geistSans.variable + " " + geistMono.variable}>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        {children}
+        <AiAssistantWidget initiallyEnabled={assistantEnabled} />
+      </body>
     </html>
   );
 }
