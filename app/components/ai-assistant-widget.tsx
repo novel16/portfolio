@@ -418,6 +418,7 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
       <button
         type="button"
         className="ai-launcher-btn"
+        aria-label={session.open ? "Hide AI chat" : "AI Assistant"}
         aria-expanded={session.open}
         onClick={() => toggleOpen()}
       >
@@ -436,7 +437,9 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
           </svg>
           {!hasOpenedOnce && !session.open && <span className="ai-launcher-dot" />}
         </span>
-        <span>{session.open ? "Hide AI chat" : "AI Assistant"}</span>
+        <span className="ai-launcher-label">
+          {session.open ? "Hide AI chat" : "AI Assistant"}
+        </span>
       </button>
     </div>
   );
