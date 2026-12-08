@@ -22,6 +22,32 @@ export const socials = [
 export const projects = [
   {
     featured: true,
+    title: "IslaSource Seafoods",
+    category: "On-demand commerce & AI",
+    description:
+      "An on-demand Bantayan Island seafood sourcing platform where guest buyers submit quote requests, pay via PayMongo QR Ph, track bus or trucking dispatch, and chat with a Gemini-powered AI assistant.",
+    tags: ["Laravel 13", "Next.js 16", "TypeScript", "PayMongo QR Ph", "Gemini AI", "Cloudflare Workers"],
+    href: "https://islasource.shop",
+    source: { href: "https://github.com/novel16/islasource-api", label: "API source" },
+    screenshot: {
+      src: "/projects/islasource-storefront.jpg", width: 1024, height: 530,
+      alt: "IslaSource Seafoods storefront showing Bantayan Island seafood hero banner, quote request navigation, and Ask IslaSource AI assistant launcher.",
+      caption: "Storefront hero & Ask IslaSource AI assistant",
+    },
+    details: {
+      problem: "Island seafood supply and daily prices shift with each catch, making fixed-price carts and pre-stocked inventory unreliable for buyers in Bantayan Island and mainland Cebu.",
+      solution: "A separated Laravel 13 API, Next.js storefront, and admin workspace run a guest email-OTP quote-to-order workflow with private quotation links, PayMongo QR Ph checkout, cargo dispatch tracking, and a tool-calling Gemini AI assistant.",
+      features: [
+        "Guest quote requests (RFQ) with email OTP verification and 48-hour quotations",
+        "PayMongo QR Ph hosted checkout with signed webhook verification",
+        "Admin fulfillment workspace for Ceres Bus and Island Trucking dispatch, refunds, and print views",
+        "Gemini Interactions API assistant with live catalog, RFQ, and order status lookup",
+        "Customer order confirmation, photo-backed reviews, and Island Blog CMS",
+        "Queued mail notifications, structured SEO metadata, and admin AI kill-switch",
+      ],
+    },
+  },
+  {
     title: "Tindatala Store",
     category: "Point of sale",
     description:

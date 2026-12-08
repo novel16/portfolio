@@ -264,7 +264,9 @@ export default function Home() {
             {moreProjects.map((project, index) => (
               <article key={project.title} className="grid items-start gap-x-6 gap-y-3 border-t border-line py-6 md:grid-cols-[.85fr_1fr] lg:grid-cols-[.9fr_1.1fr_auto]">
                 <div className="flex gap-4">
-                  <span aria-hidden="true" className="mt-1 font-mono text-xs text-brand">{"0" + (index + 5)}</span>
+                  <span aria-hidden="true" className="mt-1 font-mono text-xs text-brand">
+                    {String(featuredProjects.length + otherScreenshots.length + index + 1).padStart(2, "0")}
+                  </span>
                   <div>
                     <h3 className="text-lg leading-snug font-semibold tracking-tight">{project.title}</h3>
                     <p className="mt-1 font-mono text-[0.65rem] text-muted">{project.category}</p>
