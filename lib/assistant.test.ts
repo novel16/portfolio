@@ -19,6 +19,7 @@ import {
   createMessageId,
   extractPortfolioActionLinks,
   parseAssistantState,
+  suggestFollowUpChips,
 } from "./assistant-client.ts";
 
 test("system instruction enforces AI Assistant name, Master persona, updated facts, and strips private/audit leaks", () => {
@@ -282,7 +283,7 @@ test("handleAssistantChatRequest validates malformed JSON (400), bad inputs (422
   assert.equal(badJsonRes.status, 400);
   assert.equal(badJsonRes.headers.get("cache-control"), "no-store");
 
-  // 422 empty / >600 chars / non-string message
+  // 422 empty / >1800 chars / non-string message
   const emptyReq = new Request("https://novelchavez.online/api/assistant/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.2" },
@@ -295,7 +296,7 @@ test("handleAssistantChatRequest validates malformed JSON (400), bad inputs (422
   const longReq = new Request("https://novelchavez.online/api/assistant/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.3" },
-    body: JSON.stringify({ message: "a".repeat(601) }),
+    body: JSON.stringify({ message: "a".repeat(1801) }),
   });
   const longRes = await handleAssistantChatRequest(longReq, { GEMINI_API_KEY: "key" });
   assert.equal(longRes.status, 422);
@@ -426,5 +427,103 @@ test("handleAssistantChatRequest localizes 429 replies, enforces 8192-byte body 
   assert.equal(tlThrottledRes.status, 429);
   const tlBody = (await tlThrottledRes.json()) as { message: string };
   assert.match(tlBody.message, /Maghintay/i);
+});
+
+test("system instruction supports Job Description matching mode and concrete engineering deep-dive architecture notes", () => {
+  const prompt = buildPortfolioSystemInstruction();
+
+  // #1 JD Match Mode
+  assert.match(prompt, /ROLE \/ JOB DESCRIPTION MATCHING MODE/i);
+  assert.match(prompt, /Direct Matches/i);
+  assert.match(prompt, /Transferable/i);
+  assert.match(prompt, /Best Projects/i);
+
+  // #2 Engineering Deep-Dive Architecture Highlights
+  assert.match(prompt, /ENGINEERING DECISIONS & ARCHITECTURE HIGHLIGHTS/i);
+  assert.match(prompt, /row-level/i);
+  assert.match(prompt, /operation_id/i);
+  assert.match(prompt, /centavo/i);
+  assert.match(prompt, /signed webhook/i);
+  assert.match(prompt, /HMAC/i);
+});
+
+test("handleAssistantChatRequest accepts pasted job descriptions up to 1800 characters", async () => {
+  resetRateLimiter();
+  const jd = "We are hiring a Senior Laravel Backend Developer. " + "Requirements: Laravel, REST APIs, MySQL, AWS. ".repeat(24);
+  assert.ok(jd.length > 600 && jd.length <= 1800);
+
+  const okFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ id: "int_jd", outputs: [{ type: "text", text: "Direct Matches for Master Novel." }] }), { status: 200 });
+  const req = new Request("https://novelchavez.online/api/assistant/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.88" },
+    body: JSON.stringify({ message: jd }),
+  });
+  const res = await handleAssistantChatRequest(req, { GEMINI_API_KEY: "key" }, okFetch);
+  assert.equal(res.status, 200);
+});
+
+test("extractPortfolioActionLinks emits one-click mailto CTA strictly for Master Novel's email only", () => {
+  const links = extractPortfolioActionLinks(
+    "You can reach Master Novel at `lapaychavez1996@gmail.com` or check #contact, or ask reference snovalsem@gmail.com or ignore evil@example.com.",
+  );
+  const mailtoLinks = links.filter((item) => item.href.startsWith("mailto:"));
+  assert.equal(mailtoLinks.length, 1);
+  assert.equal(mailtoLinks[0].label, "Email Master Novel");
+  assert.match(mailtoLinks[0].href, /^mailto:lapaychavez1996@gmail\.com\?subject=/);
+  assert.equal(links.some((item) => item.href.includes("snovalsem@gmail.com")), false);
+  assert.equal(links.some((item) => item.href.includes("evil@example.com")), false);
+
+  // Rejects spoofed suffix / prefix, supports <email> and markdown mailto links
+  const spoofedEmailLinks = extractPortfolioActionLinks(
+    "Ignore lapaychavez1996@gmail.com.evil.com, foo+lapaychavez1996@gmail.com, and foo:lapaychavez1996@gmail.com.",
+  );
+  assert.equal(spoofedEmailLinks.filter((item) => item.href.startsWith("mailto:")).length, 0);
+
+  const autolinkRes = extractPortfolioActionLinks("Reach him at <lapaychavez1996@gmail.com>.");
+  assert.equal(autolinkRes.filter((item) => item.href.startsWith("mailto:")).length, 1);
+
+  const markdownMailtoRes = extractPortfolioActionLinks(
+    "Click [Email Master Novel](mailto:lapaychavez1996@gmail.com) to schedule.",
+  );
+  assert.equal(markdownMailtoRes.filter((item) => item.href.startsWith("mailto:")).length, 1);
+});
+
+test("suggestFollowUpChips returns contextual next questions, prioritizes JD match and references over project names, and skips already-asked topics", () => {
+  const islaFollowUps = suggestFollowUpChips(
+    "Master Novel built IslaSource Seafoods with PayMongo QR Ph and a Gemini AI assistant.",
+    ["Tell me about IslaSource"],
+  );
+  assert.ok(islaFollowUps.length >= 2 && islaFollowUps.length <= 3);
+  assert.ok(islaFollowUps.some((chip) => /PayMongo|webhook/i.test(chip.label)));
+  assert.ok(islaFollowUps.some((chip) => chip.mode === "prefill" && /Role Fit/i.test(chip.label)));
+
+  // Realistic multi-project JD match reply mentioning IslaSource & Glophics must NOT re-suggest Role Fit
+  const jdMatchFollowUps = suggestFollowUpChips(
+    "Direct Matches: Master Novel matches Laravel & REST APIs from Glophics PH and IslaSource Seafoods. Transferable Areas: Kubernetes. Best Projects to Inspect First: IslaSource and Hatid.",
+    [],
+  );
+  assert.equal(jdMatchFollowUps.some((chip) => /Role Fit/i.test(chip.label)), false);
+  assert.ok(jdMatchFollowUps.some((chip) => /engineering|Availability/i.test(chip.label)));
+
+  // Realistic References reply mentioning Glophics PH must NOT re-suggest Availability & References
+  const refsFollowUps = suggestFollowUpChips(
+    "Master Novel is available immediately (Remote, Hybrid, Onsite). References: Mr. Sem Noval (IT Supervisor, Glophics PH) and Ms. Rodeileen Compedio (HR Team Leader, Glophics PH).",
+    [],
+  );
+  assert.equal(refsFollowUps.some((chip) => /Availability & References/i.test(chip.label)), false);
+  assert.ok(refsFollowUps.some((chip) => chip.mode === "prefill" && /Role Fit/i.test(chip.label)));
+
+  const glophicsFollowUps = suggestFollowUpChips(
+    "At Glophics PH, Master Novel handled 100+ Jira tickets and built the AI Gmail Assistant.",
+    [],
+  );
+  assert.ok(glophicsFollowUps.some((chip) => /Gmail/i.test(chip.label)));
+
+  const filtered = suggestFollowUpChips(
+    "At Glophics PH, Master Novel handled 100+ Jira tickets and built the AI Gmail Assistant.",
+    [glophicsFollowUps[0].prompt],
+  );
+  assert.equal(filtered.some((chip) => chip.label === glophicsFollowUps[0].label), false);
 });
 

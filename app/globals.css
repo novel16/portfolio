@@ -316,6 +316,45 @@
     background: rgb(119 223 200 / 18%);
   }
 
+  .ai-followups {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--color-line);
+  }
+  .ai-followups-label {
+    display: block;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .ai-followups-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ai-followup-btn {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: rgb(16 22 23 / 75%);
+    color: var(--color-ink);
+    font-size: 0.71rem;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+  .ai-followup-btn:hover:not(:disabled) {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+  .ai-followup-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .ai-typing-bubble {
     display: inline-flex;
     align-items: center;
@@ -364,6 +403,14 @@
   .ai-quick-chips button:hover:not(:disabled) {
     border-color: var(--color-brand);
     color: var(--color-brand);
+  }
+  .ai-quick-chips button.ai-chip-accent {
+    border-color: rgb(119 223 200 / 45%);
+    background: rgb(119 223 200 / 10%);
+    color: var(--color-brand);
+  }
+  .ai-quick-chips button.ai-chip-accent:hover:not(:disabled) {
+    background: rgb(119 223 200 / 18%);
   }
   .ai-quick-chips button:disabled {
     opacity: 0.5;
@@ -446,6 +493,17 @@
     .ai-chat-drawer {
       width: 100%;
       height: min(560px, calc(100dvh - 88px));
+    }
+    .ai-quick-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .ai-quick-chips::-webkit-scrollbar {
+      display: none;
+    }
+    .ai-quick-chips button {
+      flex-shrink: 0;
     }
   }
 

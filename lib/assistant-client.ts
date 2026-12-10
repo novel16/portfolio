@@ -26,6 +26,12 @@ export type PortfolioActionLink = {
   download?: boolean;
 };
 
+export type FollowUpChip = {
+  label: string;
+  prompt: string;
+  mode: "send" | "prefill";
+};
+
 export class AssistantApiError extends Error {
   status: number;
 
@@ -37,6 +43,18 @@ export class AssistantApiError extends Error {
 }
 
 export const ASSISTANT_STORAGE_KEY = "novel.portfolio.ai.v1";
+
+export const ROLE_FIT_PREFILL =
+  "Check Master Novel's fit for this role / job description:\n";
+
+const MASTER_EMAIL = "lapaychavez1996@gmail.com";
+const MASTER_MAILTO_HREF =
+  "mailto:lapaychavez1996@gmail.com?subject=Interview%20Opportunity%20%E2%80%94%20Novel%20Chavez";
+const ESCAPED_MASTER_EMAIL = MASTER_EMAIL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MASTER_EMAIL_REGEX = new RegExp(
+  `(?:^|[\\s(\\[\\\`*<])(?:mailto:)?${ESCAPED_MASTER_EMAIL}(?=$|[\\s,!?;:)\\]\\\`*>]|\\.(?=$|[\\s,!?;:)\\]\\\`*>]))`,
+  "i",
+);
 
 let fallbackMessageSeq = 0;
 
@@ -142,10 +160,19 @@ export function extractPortfolioActionLinks(text: string): PortfolioActionLink[]
   const links: PortfolioActionLink[] = [];
 
   const pushLink = (link: PortfolioActionLink) => {
-    if (seen.has(link.href) || links.length >= 4) return;
+    if (seen.has(link.href) || links.length >= 5) return;
     seen.add(link.href);
     links.push(link);
   };
+
+  // One-click mailto CTA strictly for Master Novel's verified email only
+  if (MASTER_EMAIL_REGEX.test(text)) {
+    pushLink({
+      href: MASTER_MAILTO_HREF,
+      label: "Email Master Novel",
+      external: false,
+    });
+  }
 
   // Internal section anchors (#portfolio, #experience, etc.)
   const anchorRegex =
@@ -199,6 +226,136 @@ export function extractPortfolioActionLinks(text: string): PortfolioActionLink[]
   }
 
   return links;
+}
+
+const FOLLOW_UP_POOL = {
+  roleFit: {
+    label: "Check Role Fit (paste JD)",
+    prompt: ROLE_FIT_PREFILL,
+    mode: "prefill" as const,
+  },
+  islaPaymongo: {
+    label: "PayMongo QR Ph & webhooks?",
+    prompt:
+      "How did Master Novel implement PayMongo QR Ph checkout and webhook verification in IslaSource Seafoods?",
+    mode: "send" as const,
+  },
+  islaAi: {
+    label: "How does IslaSource AI work?",
+    prompt:
+      "How does Master Novel's IslaSource AI assistant work under the hood with Gemini function calling and guardrails?",
+    mode: "send" as const,
+  },
+  glophicsGmail: {
+    label: "9-step AI Gmail workflow?",
+    prompt:
+      "Walk me through the 9-step AI-Powered Gmail Assistant workflow Master Novel built at Glophics PH.",
+    mode: "send" as const,
+  },
+  glophicsDeploy: {
+    label: "AWS EC2 & Jenkins workflow?",
+    prompt:
+      "What was Master Novel's Git hotfix, Jira, Jenkins QA, and AWS EC2 deployment workflow at Glophics PH?",
+    mode: "send" as const,
+  },
+  bookingLocks: {
+    label: "Double-booking locks & holds?",
+    prompt:
+      "How does Master Novel prevent double-booking and handle concurrency in the Resort Booking system?",
+    mode: "send" as const,
+  },
+  hatidMoney: {
+    label: "Hatid idempotency & centavos?",
+    prompt:
+      "How does Master Novel ensure replay-safe delivery outcomes and accurate seller remittances in Hatid?",
+    mode: "send" as const,
+  },
+  engineeringDecisions: {
+    label: "Backend engineering decisions",
+    prompt:
+      "What are Master Novel's strongest backend architecture and security engineering decisions across his projects?",
+    mode: "send" as const,
+  },
+  islaOverview: {
+    label: "Walk me through IslaSource",
+    prompt:
+      "Walk me through Master Novel's featured IslaSource Seafoods platform architecture and stack.",
+    mode: "send" as const,
+  },
+  availabilityRefs: {
+    label: "Availability & References",
+    prompt:
+      "Is Master Novel available immediately, what work setups is Master open to, and can you share his professional references and contact details?",
+    mode: "send" as const,
+  },
+} satisfies Record<string, FollowUpChip>;
+
+export function suggestFollowUpChips(
+  lastReplyText: string,
+  askedUserTexts: string[] = [],
+): FollowUpChip[] {
+  const normalizedAsked = askedUserTexts.map((t) => t.trim().toLowerCase());
+  const lowerReply = lastReplyText.toLowerCase();
+
+  let candidates: FollowUpChip[];
+  if (/direct matches|transferable|best projects to inspect|role fit|job description/.test(lowerReply)) {
+    candidates = [
+      FOLLOW_UP_POOL.engineeringDecisions,
+      FOLLOW_UP_POOL.availabilityRefs,
+      FOLLOW_UP_POOL.islaOverview,
+    ];
+  } else if (/sem noval|rodeileen|jesrel|available immediately|references|salary|compensation/.test(lowerReply)) {
+    candidates = [
+      FOLLOW_UP_POOL.roleFit,
+      FOLLOW_UP_POOL.engineeringDecisions,
+      FOLLOW_UP_POOL.islaOverview,
+    ];
+  } else if (/islasource|seafood|paymongo|qr ph/.test(lowerReply)) {
+    candidates = [
+      FOLLOW_UP_POOL.islaPaymongo,
+      FOLLOW_UP_POOL.islaAi,
+      FOLLOW_UP_POOL.roleFit,
+      FOLLOW_UP_POOL.availabilityRefs,
+    ];
+  } else if (/glophics|gmail|stickerjapan|jira|jenkins/.test(lowerReply)) {
+    candidates = [
+      FOLLOW_UP_POOL.glophicsGmail,
+      FOLLOW_UP_POOL.glophicsDeploy,
+      FOLLOW_UP_POOL.availabilityRefs,
+      FOLLOW_UP_POOL.roleFit,
+    ];
+  } else if (/booking|resort|hatid|tindatala|azul150|row-level|operation_id/.test(lowerReply)) {
+    candidates = [
+      FOLLOW_UP_POOL.bookingLocks,
+      FOLLOW_UP_POOL.hatidMoney,
+      FOLLOW_UP_POOL.roleFit,
+      FOLLOW_UP_POOL.availabilityRefs,
+    ];
+  } else {
+    candidates = [
+      FOLLOW_UP_POOL.roleFit,
+      FOLLOW_UP_POOL.engineeringDecisions,
+      FOLLOW_UP_POOL.availabilityRefs,
+    ];
+  }
+
+  const picked: FollowUpChip[] = [];
+  const seenLabels = new Set<string>();
+
+  for (const chip of candidates) {
+    if (picked.length >= 3) break;
+    if (seenLabels.has(chip.label)) continue;
+    const alreadyAsked =
+      chip.mode === "send" &&
+      normalizedAsked.some(
+        (asked) => asked === chip.prompt.trim().toLowerCase() || asked.includes(chip.label.toLowerCase()),
+      );
+    if (alreadyAsked) continue;
+    seenLabels.add(chip.label);
+    picked.push(chip);
+  }
+
+  return picked;
 }
 
 export async function sendAssistantMessage(

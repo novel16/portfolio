@@ -307,6 +307,7 @@ function rateLimitMessage(message: string): string {
 }
 
 const MAX_BODY_BYTES = 8192;
+const MAX_MESSAGE_CHARS = 1800;
 
 async function readBoundedBodyText(
   request: Request,
@@ -410,9 +411,9 @@ export async function handleAssistantChatRequest(
   }
 
   const trimmedMessage = record.message.trim();
-  if (trimmedMessage.length === 0 || trimmedMessage.length > 600) {
+  if (trimmedMessage.length === 0 || trimmedMessage.length > MAX_MESSAGE_CHARS) {
     return jsonResponse(
-      { message: "Message must be between 1 and 600 characters." },
+      { message: `Message must be between 1 and ${MAX_MESSAGE_CHARS} characters.` },
       422,
     );
   }

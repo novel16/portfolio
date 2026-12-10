@@ -13,40 +13,58 @@ import {
   AssistantApiError,
   type AssistantMessage,
   type AssistantSessionState,
+  type FollowUpChip,
+  ROLE_FIT_PREFILL,
   createInitialAssistantState,
   createMessageId,
   extractPortfolioActionLinks,
   parseAssistantState,
   sendAssistantMessage,
+  suggestFollowUpChips,
 } from "@/lib/assistant-client";
 
-const QUICK_CHIPS = [
+const QUICK_CHIPS: ReadonlyArray<FollowUpChip & { accent?: boolean }> = [
+  {
+    label: "Check Role Fit",
+    prompt: ROLE_FIT_PREFILL,
+    mode: "prefill",
+    accent: true,
+  },
   {
     label: "Full Work History",
     prompt:
       "Give me a detailed overview of Master Novel's full work history, including Glophics PH, Canete Medina, Gaisano Capital, EVAS, and what Master has been building since October 2026.",
+    mode: "send",
   },
   {
     label: "IslaSource & AI Projects",
     prompt:
       "Walk me through Master Novel's featured IslaSource Seafoods platform and his AI work, including the Glophics PH Gmail Assistant.",
+    mode: "send",
   },
   {
     label: "Backend / Laravel Stack",
     prompt:
       "What is Master Novel's core backend and full-stack technical stack, including Laravel, REST APIs, databases, payments, and cloud deployment?",
+    mode: "send",
   },
   {
     label: "Availability & References",
     prompt:
       "Is Master Novel available immediately, what work setups is Master open to, and can you share his professional references and contact details?",
+    mode: "send",
   },
-] as const;
+];
 
 function renderInlineFormatting(line: string, keyPrefix: string): ReactNode[] {
   const cleaned = line
     .replace(/^#{1,4}\s+/, "")
     .replace(/^[-*]\s+/, "• ")
+    .replace(
+      /\[([^\]]+)\]\(mailto:([^\s)?]+)(?:\?[^\s)]*)?\)/gi,
+      (_, label: string, addr: string) =>
+        label.trim().toLowerCase() === addr.trim().toLowerCase() ? addr : `${label} (${addr})`,
+    )
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+|#[a-z0-9-]+)\)/gi, "$1 ($2)");
   const tokens = cleaned.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
   return tokens.map((part, idx) => {
@@ -244,6 +262,31 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
     }
   }
 
+  function prefillPrompt(template: string) {
+    const existing = draft.trim();
+    const nextDraft =
+      existing === "" || existing.startsWith(template.trim())
+        ? existing || template
+        : `${template}${existing}`.slice(0, 1800);
+    setDraft(nextDraft);
+    setSession((prev) => ({ ...prev, open: true }));
+    window.setTimeout(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextDraft.length, nextDraft.length);
+      }
+    }, 30);
+  }
+
+  function handleChipClick(chip: FollowUpChip) {
+    if (chip.mode === "prefill") {
+      prefillPrompt(chip.prompt);
+      return;
+    }
+    void submitPrompt(chip.prompt);
+  }
+
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void submitPrompt(draft);
@@ -256,11 +299,23 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
     }
   }
 
-  function handleAnchorClick() {
-    if (typeof window !== "undefined" && window.innerWidth <= 640) {
+  function handleAnchorClick(href: string) {
+    if (href.startsWith("#") && typeof window !== "undefined" && window.innerWidth <= 640) {
       setSession((prev) => ({ ...prev, open: false }));
     }
   }
+
+  const lastMessage = session.messages[session.messages.length - 1];
+  const askedUserTexts = session.messages
+    .filter((msg) => msg.role === "user")
+    .map((msg) => msg.text);
+  const followUpChips =
+    !sending &&
+    session.messages.length > 1 &&
+    lastMessage?.role === "assistant" &&
+    !lastMessage.fallback
+      ? suggestFollowUpChips(lastMessage.text, askedUserTexts)
+      : [];
 
   return (
     <div className="ai-assistant-root">
@@ -314,7 +369,7 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
 
           <div className="ai-disclosure-bar">
             AI Assistant — for interviews or roles with Master Novel, use{" "}
-            <a href="#contact" onClick={handleAnchorClick}>
+            <a href="#contact" onClick={() => handleAnchorClick("#contact")}>
               Contact
             </a>{" "}
             or{" "}
@@ -325,9 +380,11 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
           </div>
 
           <div className="ai-chat-messages" ref={scrollRef} aria-live="polite">
-            {session.messages.map((msg) => {
+            {session.messages.map((msg, msgIndex) => {
               const shortcuts =
                 msg.role === "assistant" ? extractPortfolioActionLinks(msg.text) : [];
+              const isLatestAssistant =
+                msg.role === "assistant" && msgIndex === session.messages.length - 1;
 
               return (
                 <div
@@ -348,12 +405,34 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
                             download={shortcut.download || undefined}
                             target={shortcut.external ? "_blank" : undefined}
                             rel={shortcut.external ? "noopener noreferrer" : undefined}
-                            onClick={shortcut.external ? undefined : handleAnchorClick}
+                            onClick={
+                              shortcut.external
+                                ? undefined
+                                : () => handleAnchorClick(shortcut.href)
+                            }
                             className="ai-msg-link-pill"
                           >
                             {shortcut.label} {shortcut.external ? "↗" : "→"}
                           </a>
                         ))}
+                      </div>
+                    )}
+                    {isLatestAssistant && followUpChips.length > 0 && (
+                      <div className="ai-followups" aria-label="Suggested follow-up questions">
+                        <span className="ai-followups-label">Next questions</span>
+                        <div className="ai-followups-list">
+                          {followUpChips.map((chip) => (
+                            <button
+                              key={chip.label}
+                              type="button"
+                              disabled={sending}
+                              className="ai-followup-btn"
+                              onClick={() => handleChipClick(chip)}
+                            >
+                              {chip.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -381,7 +460,8 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
                 key={chip.label}
                 type="button"
                 disabled={sending}
-                onClick={() => void submitPrompt(chip.prompt)}
+                className={chip.accent ? "ai-chip-accent" : undefined}
+                onClick={() => handleChipClick(chip)}
               >
                 {chip.label}
               </button>
@@ -396,12 +476,12 @@ export function AiAssistantWidget({ initiallyEnabled }: { initiallyEnabled: bool
               id="portfolio-ai-input"
               ref={textareaRef}
               rows={3}
-              maxLength={600}
+              maxLength={1800}
               disabled={sending}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleTextareaKeyDown}
-              placeholder="Ask about Master Novel’s experience, Laravel projects, availability, or references… (Enter to send)"
+              placeholder="Ask about Master Novel, or paste a job description to check role fit… (Enter to send)"
               className="ai-chat-textarea"
             />
             <button
