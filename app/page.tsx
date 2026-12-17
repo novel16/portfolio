@@ -159,14 +159,14 @@ export default function Home() {
           <div className="grid items-center gap-12 md:grid-cols-[1.65fr_1fr] md:gap-10 lg:gap-16">
             <div>
               <p className="mb-6 flex items-center gap-3 text-sm font-medium text-muted">
-                <span aria-hidden="true" className="h-px w-7 bg-brand" /> Hi, I’m Novel. A web developer.
+                <span aria-hidden="true" className="h-px w-7 bg-brand" /> Available immediately · Remote, Hybrid, or Onsite
               </p>
               <h1 id="hero-title" className="hero-title">
-                Thoughtful code.<br /><span className="text-brand">Useful products.</span>
+                Clean architecture.<br /><span className="text-brand">Built to last.</span>
               </h1>
               <p className="mt-6 max-w-lg text-base leading-[1.8] text-muted">
-                I turn ideas into web apps, REST APIs, and automations that make everyday work a little easier.
-                Built with care, from Cebu, Philippines.
+                Backend-focused full-stack developer with 3+ years of experience building Laravel REST APIs,
+                production e-commerce systems, payment integrations, and practical AI workflows.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a href="#portfolio" className="button-primary">Explore my work <Icon name="down" /></a>
@@ -199,9 +199,9 @@ export default function Home() {
           <div className="mt-14 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-y border-line py-5 lg:mt-18">
             <p className="eyebrow text-muted">From backend to frontend</p>
             <ul className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium sm:gap-x-8" aria-label="Core toolkit">
-              {["PHP", "Laravel", "React", "Tailwind CSS"].map((tool, index) => (
+              {["PHP", "Laravel", "Next.js", "MySQL", "REST APIs"].map((tool, index) => (
                 <li key={tool} className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="font-mono text-xs text-brand">{["{ }", "L", "↳", "≈"][index]}</span>
+                  <span aria-hidden="true" className="font-mono text-xs text-brand">{["{ }", "L", "↳", "◈", "⇄"][index]}</span>
                   {tool}
                 </li>
               ))}

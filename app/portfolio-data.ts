@@ -1,6 +1,6 @@
 export const profile = {
   name: "Novel P. Chavez",
-  role: "Full-stack web developer",
+  role: "Backend-Focused Full-Stack Developer",
   location: "Cebu, Philippines",
   email: "lapaychavez1996@gmail.com",
   github: "https://github.com/novel16",
